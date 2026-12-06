@@ -83,23 +83,37 @@ def ref_stats(chat_id):
     return info.get("joins", 0), user.get("total", 0), user.get("rewarded", 0)
 
 
-def give_reward(chat_id, count):
-    user = REFS["users"].setdefault(str(chat_id), {"total": 0, "rewarded": 0})
+def give_reward(chat_id, count, rule_text=None):
+    user = REFS["users"].setdefault(str(chat_id), {"total": 0, "rewarded": 0, "claimed": []})
     user["rewarded"] += 1
     save_refs()
     codes = CONFIG.get("reward_codes", [])
     code = codes.pop(0) if codes else ""
-    if codes is not None:
+    if code:
         save_config()
-    text = CONFIG.get("reward_text", "🎉 Твоя награда: {code}").format(n=count, code=code)
+    template = rule_text or CONFIG.get("reward_text", "🎉 Твоя награда: {code}")
+    text = template.format(n=count, code=code)
     send(chat_id, text)
-    # уведомляем владельца
     owner = CONFIG.get("owner_id")
     if owner:
         uname = REFS["links"].get(str(chat_id), {}).get("user") or str(chat_id)
         send(owner, f"🎁 <b>Награда выдана</b>\nПользователь: @{html.escape(str(uname))} (id {chat_id})\n"
              f"Привёл: {count}\nТекст: {html.escape(text[:300])}")
     return code or True
+
+
+def next_reward_info(total):
+    rules = CONFIG.get("reward_rules") or []
+    if rules:
+        for r in sorted(rules, key=lambda x: x.get("at", 0)):
+            if total < r.get("at", 0):
+                return r.get("at", 0) - total, r.get("text", "")
+        return 0, ""
+    threshold = CONFIG.get("reward_threshold", 10)
+    if threshold <= 0:
+        return 0, ""
+    left = threshold - (total % threshold or threshold)
+    return left, CONFIG.get("reward_text", "")
 
 
 def handle_join(update):
@@ -115,17 +129,31 @@ def handle_join(update):
     if not key:
         return
     REFS["links"][key]["joins"] = REFS["links"][key].get("joins", 0) + 1
-    user = REFS["users"].setdefault(key, {"total": 0, "rewarded": 0})
+    user = REFS["users"].setdefault(key, {"total": 0, "rewarded": 0, "claimed": []})
     user["total"] += 1
     save_refs()
 
-    threshold = CONFIG.get("reward_threshold", 3)
     total = user["total"]
+    left, _ = next_reward_info(total)
     send(int(key),
          f"🌿 По твоей ссылке зашёл новый подписчик! Всего: <b>{total}</b>. "
-         f"До награды: <b>{max(0, threshold - total)}</b>.")
-    if threshold > 0 and total >= threshold and total % threshold == 0:
-        give_reward(int(key), total)
+         f"До следующего бонуса: <b>{left}</b>." if left else
+         f"🌿 По твоей ссылке зашёл новый подписчик! Всего: <b>{total}</b>.")
+
+    rules = CONFIG.get("reward_rules") or []
+    if rules:
+        claimed = set(user.get("claimed", []))
+        for r in sorted(rules, key=lambda x: x.get("at", 0)):
+            at = r.get("at", 0)
+            if total >= at and at not in claimed:
+                claimed.add(at)
+                user["claimed"] = sorted(claimed)
+                save_refs()
+                give_reward(int(key), total, r.get("text", ""))
+    else:
+        threshold = CONFIG.get("reward_threshold", 10)
+        if threshold > 0 and total >= threshold and total % threshold == 0:
+            give_reward(int(key), total)
 
 
 def owner_menu():
@@ -143,13 +171,14 @@ def admin_summary():
     total_joins = sum(v.get("total", 0) for v in REFS["users"].values())
     total_links = len(REFS["links"])
     codes_left = len(CONFIG.get("reward_codes", []))
-    threshold = CONFIG.get("reward_threshold", 3)
+    rules = CONFIG.get("reward_rules") or []
+    rules_line = ", ".join(str(r.get('at')) for r in rules) if rules else str(CONFIG.get('reward_threshold',10))
     return (
         "📊 <b>Сводка рефералки</b>\n"
         f"Ссылок создано: <b>{total_links}</b>\n"
         f"Участников: <b>{total_users}</b>\n"
         f"Всего вступлений по ссылкам: <b>{total_joins}</b>\n"
-        f"Порог награды: <b>{threshold}</b>\n"
+        f"Бонусы на уровнях: <b>{html.escape(rules_line)}</b>\n"
         f"Кодов наград осталось: <b>{codes_left}</b>"
     )
 
@@ -195,18 +224,25 @@ def handle_message(msg):
     if command in ("/ref", "/invite", "/referral"):
         link = ref_link(chat_id, username)
         _, total, rewarded = ref_stats(chat_id)
+        left, _ = next_reward_info(total)
+        rules = CONFIG.get("reward_rules") or []
+        if rules:
+            nxt = next((r for r in sorted(rules, key=lambda x:x.get('at',0)) if r.get('at',0) > total), None)
+            bonus_line = f"Следующий бонус: за <b>{nxt['at']}</b> приглашений (осталось {left})." if nxt else "Все бонусы получены!"
+        else:
+            bonus_line = f"Бонус каждые <b>{threshold}</b> приглашений. До следующего: <b>{left}</b>."
         send(chat_id,
              "🔗 <b>Твоя реферальная ссылка</b>\n"
              f"<code>{html.escape(link)}</code>\n\n"
-             f"Приведи <b>{threshold}</b> подписчиков — получишь подарок.\n"
+             f"{bonus_line}\n"
              f"Сейчас: <b>{total}</b> · наград: <b>{rewarded}</b>.")
         return
     if command == "/stats":
         _, total, rewarded = ref_stats(chat_id)
-        left = threshold - (total % threshold or threshold) if total else threshold
+        left, _ = next_reward_info(total)
         send(chat_id,
              f"📊 <b>Статистика</b>\nПриведено: <b>{total}</b>\nНаград: <b>{rewarded}</b>\n"
-             f"До следующей награды: <b>{left}</b>")
+             f"До следующего бонуса: <b>{left}</b>")
         return
     if command == "/top":
         rows = sorted(REFS["users"].items(), key=lambda kv: kv[1].get("total", 0), reverse=True)[:10]
