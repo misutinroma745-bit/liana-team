@@ -288,15 +288,9 @@ def preview_markup(draft):
         {"text": ("✅ " if k == category else "") + v["label"], "callback_data": "cat:" + k}
         for k, v in CATEGORIES.items()
     ]
-    reaction = draft.get("reaction", "fire")
-    row2 = [
-        {"text": ("▣ " if k == reaction else "") + v, "callback_data": "rx:" + k}
-        for k, v in REACTIONS.items()
-    ]
     return {
         "inline_keyboard": [
             row1,
-            row2,
             [
                 {"text": "✅ Опубликовать", "callback_data": "publish"},
                 {"text": "✏️ Изменить", "callback_data": "edit"},
@@ -309,11 +303,9 @@ def preview_markup(draft):
 def preview_text(draft):
     cat = CATEGORIES.get(draft["category"], CATEGORIES["news"])
     channel = CONFIG.get("channel") or "— не задан —"
-    reaction = REACTIONS.get(draft.get("reaction", "fire"), "🔥")
     head = (
         "👀 <b>Предпросмотр поста</b>\n"
         f"Канал: <code>{html.escape(str(channel))}</code> · Рубрика: <b>{html.escape(cat['label'])}</b>\n"
-        f"Реакция на пост: {reaction}\n"
         "Проверь текст, потом жми «Опубликовать».\n\n"
         "─────────────────\n\n"
     )
@@ -463,15 +455,6 @@ def handle_callback(cb):
             pass
         return
 
-    if data.startswith("rx:"):
-        draft["reaction"] = data.split(":", 1)[1]
-        answer_callback(cb_id)
-        try:
-            edit_text(chat_id, message_id, preview_text(draft), preview_markup(draft))
-        except Exception:
-            pass
-        return
-
     if data == "edit":
         draft["awaiting"] = True
         answer_callback(cb_id)
@@ -517,8 +500,6 @@ def handle_callback(cb):
             return
 
         msg_id = res.get("result", {}).get("message_id")
-        if msg_id:
-            set_reaction(channel, msg_id, REACTIONS.get(draft.get("reaction", "fire"), "🔥"), "👍")
         pending.pop(chat_id, None)
         answer_callback(cb_id, "Опубликовано ✅")
         username = str(channel).lstrip("@") if str(channel).startswith("@") else None
