@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120" width="520" height="120">
+  <defs>
+    <style>
+      @font-face{font-family:Silkscreen;src:url('../Silkscreen-Bold.ttf')}
+      text{font-family:Silkscreen,'Courier New',monospace}
+    </style>
+  </defs>
+  <g transform="translate(10 10)">
+    <rect width="100" height="100" rx="26" fill="#e8efe9"/>
+    <path d="M28 74 C24 44 44 22 78 20 C80 52 60 72 28 74 Z" fill="#123016"/>
+    <path d="M30 72 C44 55 58 38 76 22" stroke="#8FE388" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+  </g>
+  <text x="138" y="81" font-size="68" letter-spacing="2" fill="#8FE388">LIANA</text>
+  <text x="140" y="106" font-size="16" letter-spacing="5" fill="#9aa79e">OFFLINE · PRIVATE · YOURS</text>
+</svg>
