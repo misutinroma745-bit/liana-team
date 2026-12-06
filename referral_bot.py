@@ -222,7 +222,13 @@ def handle_message(msg):
              "Для владельца: /setadmin, /give ID, /reflinks")
         return
     if command in ("/ref", "/invite", "/referral"):
-        link = ref_link(chat_id, username)
+        try:
+            link = ref_link(chat_id, username)
+        except Exception as e:
+            send(chat_id, "⚠️ Не могу создать реферальную ссылку. "
+                 "Бот должен быть администратором канала с правом «Приглашать пользователей».\n\n"
+                 f"Ошибка: <code>{html.escape(str(e)[:200])}</code>")
+            return
         _, total, rewarded = ref_stats(chat_id)
         left, _ = next_reward_info(total)
         rules = CONFIG.get("reward_rules") or []
