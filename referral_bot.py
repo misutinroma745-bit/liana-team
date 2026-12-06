@@ -84,17 +84,22 @@ def ref_stats(chat_id):
 
 
 def give_reward(chat_id, count):
-    codes = CONFIG.get("reward_codes", [])
-    if not codes:
-        send(chat_id, "🎉 Награда заслужена! Напиши в поддержку — вручим вручную.")
-        return None
-    code = codes.pop(0)
-    REFS["users"].setdefault(str(chat_id), {"total": 0, "rewarded": 0})["rewarded"] += 1
+    user = REFS["users"].setdefault(str(chat_id), {"total": 0, "rewarded": 0})
+    user["rewarded"] += 1
     save_refs()
-    save_config()
+    codes = CONFIG.get("reward_codes", [])
+    code = codes.pop(0) if codes else ""
+    if codes is not None:
+        save_config()
     text = CONFIG.get("reward_text", "🎉 Твоя награда: {code}").format(n=count, code=code)
     send(chat_id, text)
-    return code
+    # уведомляем владельца
+    owner = CONFIG.get("owner_id")
+    if owner:
+        uname = REFS["links"].get(str(chat_id), {}).get("user") or str(chat_id)
+        send(owner, f"🎁 <b>Награда выдана</b>\nПользователь: @{html.escape(str(uname))} (id {chat_id})\n"
+             f"Привёл: {count}\nТекст: {html.escape(text[:300])}")
+    return code or True
 
 
 def handle_join(update):
@@ -149,12 +154,26 @@ def admin_summary():
     )
 
 
+def display_name(chat_id):
+    key = str(chat_id)
+    info = REFS["links"].get(key, {})
+    u = info.get("user")
+    if u:
+        return "@" + u
+    return f"id:{key}"
+
+
 def handle_message(msg):
     chat_id = msg["chat"]["id"]
     parts = (msg.get("text") or "").split()
     command = parts[0].split("@")[0].lower() if parts else ""
-    username = msg["chat"].get("username", "")
+    username = msg["chat"].get("username", "") or msg["chat"].get("first_name", "")
     threshold = CONFIG.get("reward_threshold", 3)
+    # обновляем ник, если уже есть ссылка
+    key = str(chat_id)
+    if key in REFS["links"] and username:
+        REFS["links"][key]["user"] = username
+        save_refs()
 
     if command in ("/start", "/admin", "/menu"):
         if is_owner(chat_id):
@@ -194,10 +213,13 @@ def handle_message(msg):
         if not rows:
             send(chat_id, "Пока никто не привёл подписчиков.")
         else:
-            lines = "\n".join(
-                f"{i}. {REFS['links'].get(k, {}).get('user') or k} — {v.get('total', 0)}"
-                for i, (k, v) in enumerate(rows, 1))
-            send(chat_id, "🏆 <b>Топ рефералов</b>\n" + html.escape(lines))
+            lines = []
+            for i, (k, v) in enumerate(rows, 1):
+                name = REFS['links'].get(k, {}).get('user') or k
+                if not str(name).startswith('@') and not str(name).startswith('id:'):
+                    name = '@' + str(name) if REFS['links'].get(k, {}).get('user') else f'id:{k}'
+                lines.append(f"{i}. {name} — {v.get('total', 0)}")
+            send(chat_id, "🏆 <b>Топ рефералов</b>\n" + html.escape("\n".join(lines)))
         return
     if command == "/setadmin" and not CONFIG.get("admins"):
         CONFIG.setdefault("admins", []).append(chat_id)
@@ -235,13 +257,18 @@ def handle_callback(cb):
         if not rows:
             text = "Пока никто не привёл подписчиков."
         else:
-            lines = "\n".join(
-                f"{i}. {REFS['links'].get(k, {}).get('user') or k} — {v.get('total', 0)}"
-                for i, (k, v) in enumerate(rows, 1))
-            text = "🏆 <b>Топ рефералов</b>\n" + html.escape(lines)
+            lines = []
+            for i, (k, v) in enumerate(rows, 1):
+                name = REFS['links'].get(k, {}).get('user') or k
+                label = ('@' + name) if name and not str(name).startswith('id:') and k != name else (name if str(name).startswith('@') else f'id:{k}')
+                lines.append(f"{i}. {label} — {v.get('total', 0)}")
+            text = "🏆 <b>Топ рефералов</b>\n" + html.escape("\n".join(lines))
     elif action == "links":
-        lines = [f"• {html.escape(v.get('user') or k)}: {v.get('joins',0)} — <code>{html.escape(v['link'])}</code>"
-                 for k, v in REFS["links"].items()]
+        lines = []
+        for k, v in REFS["links"].items():
+            name = v.get('user')
+            label = ('@' + name) if name else f'id:{k}'
+            lines.append(f"• {html.escape(label)}: {v.get('joins',0)} — <code>{html.escape(v['link'])}</code>")
         text = "🔗 <b>Все ссылки</b>\n" + ("\n".join(lines[-20:]) or "—")
     elif action == "codes":
         codes = CONFIG.get("reward_codes", [])

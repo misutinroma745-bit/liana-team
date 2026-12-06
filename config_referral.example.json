@@ -2,10 +2,10 @@
   "token": "PASTE_REFERRAL_BOT_TOKEN_HERE",
   "channel": "@lianaconect",
   "owner_id": 8945426499,
-  "reward_threshold": 3,
-  "reward_text": "🎉 Спасибо! Ты привёл {n} подписчиков в Liana Team. Твой подарок: код {code}. Напиши мне, чтобы забрать.",
-  "reward_codes": [
-    "LIANA-TEAM-001"
-  ],
-  "admins": [8945426499]
+  "reward_threshold": 10,
+  "reward_text": "🎉 Ты привёл {n} подписчиков в Liana Team! Напиши @lianasupport_bot — разработчик свяжется с тобой лично.",
+  "reward_codes": [],
+  "admins": [
+    8945426499
+  ]
 }
