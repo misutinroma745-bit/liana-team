@@ -282,7 +282,8 @@ def make_post(text, category, config=None):
     return "\n".join(parts)
 
 
-def preview_markup(category):
+def preview_markup(draft):
+    category = draft["category"]
     row1 = [
         {"text": ("✅ " if k == category else "") + v["label"], "callback_data": "cat:" + k}
         for k, v in CATEGORIES.items()
@@ -433,7 +434,7 @@ def handle_message(msg):
         }
         pending[chat_id] = draft
 
-    send_message(chat_id, preview_text(draft), preview_markup(draft["category"]))
+    send_message(chat_id, preview_text(draft), preview_markup(draft))
     # ставим реакцию на присланное сообщение, чтобы было видно, что бот его принял
     set_reaction(chat_id, msg["message_id"], "👀", "👍")
 
@@ -457,7 +458,7 @@ def handle_callback(cb):
         draft["category"] = data.split(":", 1)[1]
         answer_callback(cb_id)
         try:
-            edit_text(chat_id, message_id, preview_text(draft), preview_markup(draft["category"]))
+            edit_text(chat_id, message_id, preview_text(draft), preview_markup(draft))
         except Exception:
             pass
         return
@@ -466,7 +467,7 @@ def handle_callback(cb):
         draft["reaction"] = data.split(":", 1)[1]
         answer_callback(cb_id)
         try:
-            edit_text(chat_id, message_id, preview_text(draft), preview_markup(draft["category"]))
+            edit_text(chat_id, message_id, preview_text(draft), preview_markup(draft))
         except Exception:
             pass
         return
