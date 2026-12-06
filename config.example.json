@@ -1,0 +1,14 @@
+{
+  "token": "PASTE_POST_BOT_TOKEN_HERE",
+  "channel": "@lianaconect",
+  "footer": "Команда Лианы · официальный канал",
+  "site": "https://liana.team",
+  "default_category": "news",
+  "reward_threshold": 3,
+  "reward_text": "🎉 Спасибо! Ты привёл {n} подписчиков в Liana Team. Твой подарок: код {code}. Напиши мне, чтобы забрать.",
+  "reward_codes": [
+    "LIANA-TEAM-001"
+  ],
+  "admins": [],
+  "allowed_users": [8945426499]
+}

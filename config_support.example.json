@@ -1,0 +1,7 @@
+{
+  "token": "PASTE_SUPPORT_BOT_TOKEN_HERE",
+  "owner_id": 8945426499,
+  "channel": "@lianaconect",
+  "greeting": "🌿 <b>Liana Team — поддержка</b>\n\nНапиши свой вопрос здесь. Ответим в этом же чате.\n\nЧастые вопросы — кнопки ниже.",
+  "site": "https://liana.team"
+}
